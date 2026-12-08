@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nubecita ☁️ — Control y Simulador</title>
+  <style>
+    :root {
+      --bg: #f0f7ff;
+      --card: #ffffff;
+      --primary: #4ea8de;
+      --primary-dark: #2b7bb9;
+      --accent: #ff8fab;
+      --text: #2b2d42;
+      --oled-bg: #0b132b;
+      --oled-fg: #5bc0be;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      margin: 0; padding: 20px;
+      background: linear-gradient(135deg, #e0f2fe 0%, #fce7f3 100%);
+      color: var(--text);
+      display: flex; flex-direction: column; align-items: center;
+      min-height: 100vh;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.7rem; color: var(--primary-dark); }
+    p.sub { margin: 0 0 20px; font-size: 0.92rem; color: #5c677d; text-align: center; }
+    .container {
+      width: 100%; max-width: 440px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .card {
+      background: var(--card); border-radius: 22px; padding: 18px;
+      box-shadow: 0 8px 24px rgba(78, 168, 222, 0.14);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; color: var(--primary-dark); }
+
+    /* Simulador de Nubecita (Pantalla OLED + Movimiento de cabeza) */
+    .nubecita-stage {
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .cloud-body {
+      background: #dbeafe; border: 3px solid #93c5fd;
+      border-radius: 40px; padding: 18px 26px;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      cursor: pointer; user-select: none;
+      box-shadow: 0 6px 16px rgba(59, 130, 246, 0.18);
+    }
+    .oled-screen {
+      width: 210px; height: 112px;
+      background: var(--oled-bg); border-radius: 14px;
+      border: 3px solid #1c2541;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: var(--oled-fg); text-align: center; padding: 8px;
+    }
+    .oled-eyes { font-size: 2.3rem; font-weight: bold; letter-spacing: 4px; }
+    .oled-msg { font-size: 0.8rem; margin-top: 6px; color: #a8dadc; }
+    .hint { font-size: 0.78rem; color: #64748b; }
+
+    /* Botones */
+    .grid-btns {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    }
+    button {
+      border: none; border-radius: 14px; padding: 10px 8px;
+      background: #e0f2fe; color: #0369a1;
+      font-weight: 600; font-size: 0.88rem;
+      cursor: pointer; transition: 0.15s;
+    }
+    button:hover { background: #bae6fd; transform: translateY(-1px); }
+    button.pink { background: #ffe4e6; color: #be123c; }
+    button.pink:hover { background: #fecdd3; }
+    button.primary { background: var(--primary); color: white; width: 100%; margin-top: 8px; padding: 12px; }
+    button.primary:hover { background: var(--primary-dark); }
+
+    /* Slider Servo */
+    .slider-row { display: flex; align-items: center; gap: 10px; }
+    input[type="range"] { flex: 1; accent-color: var(--primary); }
+
+    /* Texto y Voz */
+    input[type="text"] {
+      width: 100%; padding: 10px 12px; border-radius: 12px;
+      border: 1.5px solid #cbd5e1; font-size: 0.92rem;
+    }
+    .voice-box {
+      display: flex; flex-direction: column; gap: 8px; align-items: center;
+    }
+    audio { width: 100%; height: 36px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <h1>☁️ Nubecita</h1>
+  <p class="sub">Panel de control y simulador virtual (Paso 2)</p>
+
+  <div class="container">
+    <!-- Pantalla OLED Virtual -->
+    <div class="card nubecita-stage">
+      <div class="cloud-body" id="cloudHead" title="Tócame para acariciarme">
+        <div class="oled-screen">
+          <div class="oled-eyes" id="oledEyes">^ ◡ ^</div>
+          <div class="oled-msg" id="oledMsg">¡Hola! Lista para jugar</div>
+        </div>
+      </div>
+      <span class="hint">👆 Haz clic sobre la pantalla de Nubecita para simular una caricia</span>
+    </div>
+
+    <!-- Expresiones -->
+    <div class="card">
+      <h2>😊 Caritas y personalidad</h2>
+      <div class="grid-btns">
+        <button onclick="setFace('^ ◡ ^', '¡Qué alegría verte!')">Feliz</button>
+        <button class="pink" onclick="setFace('♥ ◡ ♥', '¡Te quiero mucho!')">Amor</button>
+        <button onclick="setFace('⊙ ｏ ⊙', '¡Oh! ¿Quién anda ahí?')">Sorpresa</button>
+        <button onclick="setFace('- ᴗ -', 'Zzz... descansando')">Dormida</button>
+        <button onclick="setFace('■_■', 'Modo súper cool')">Lentes</button>
+        <button onclick="danceMode()">🎵 Bailar</button>
+      </div>
+    </div>
+
+    <!-- Movimiento de cabeza (Servo SG90) -->
+    <div class="card">
+      <h2>🔄 Girar cabecita (Servo SG90): <span id="angleVal">90°</span></h2>
+      <div class="slider-row">
+        <span>Izq</span>
+        <input type="range" id="servoSlider" min="20" max="160" value="90" oninput="moveHead(this.value)" />
+        <span>Der</span>
+      </div>
+    </div>
+
+    <!-- Mensaje en pantallita OLED -->
+    <div class="card">
+      <h2>💬 Enviar texto a su pantallita</h2>
+      <input type="text" id="textInput" maxlength="28" placeholder="Ej. ¡Hola amor! ☁️" />
+      <button class="primary" onclick="sendText()">Mostrar en OLED</button>
+    </div>
+
+    <!-- Recadito de voz -->
+    <div class="card">
+      <h2>🎙️ Dejar recadito de voz</h2>
+      <div class="voice-box">
+        <button class="pink" id="recBtn" onclick="toggleRecord()" style="width:100%; padding:12px;">
+          🔴 Grabar mensaje de voz
+        </button>
+        <span class="hint" id="recStatus">Presiona para grabar un recado de voz de prueba</span>
+        <audio id="audioPlayback" controls style="display:none;"></audio>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const eyesEl = document.getElementById('oledEyes');
+    const msgEl = document.getElementById('oledMsg');
+    const headEl = document.getElementById('cloudHead');
+
+    function setFace(eyes, msg) {
+      eyesEl.textContent = eyes;
+      msgEl.textContent = msg;
+    }
+
+    // Simulación de caricia (TTP223B)
+    headEl.addEventListener('click', () => {
+      setFace('≧ ◡ ≦', '¡Mmm qué ricas caricias!');
+      headEl.style.transform = 'scale(1.05)';
+      setTimeout(() => headEl.style.transform = `rotate(${(document.getElementById('servoSlider').value - 90) * 0.25}deg)`, 300);
+    });
+
+    // Simulación de Servo SG90
+    function moveHead(angle) {
+      document.getElementById('angleVal').textContent = angle + '°';
+      const visualTilt = (angle - 90) * 0.25;
+      headEl.style.transform = `rotate(${visualTilt}deg)`;
+    }
+
+    // Modo Baile
+    function danceMode() {
+      setFace('♪ ◡ ♪', '¡Bailando feliz!');
+      const angles = [50, 130, 60, 120, 90];
+      angles.forEach((a, idx) => {
+        setTimeout(() => {
+          document.getElementById('servoSlider').value = a;
+          moveHead(a);
+        }, idx * 320);
+      });
+    }
+
+    // Texto en OLED
+    function sendText() {
+      const txt = document.getElementById('textInput').value.trim();
+      if (!txt) return;
+      setFace('◕ ◡ ◕', txt);
+      document.getElementById('textInput').value = '';
+    }
+
+    // Grabadora de notas de voz en el navegador
+    let mediaRecorder, chunks = [], isRecording = false;
+    async function toggleRecord() {
+      const btn = document.getElementById('recBtn');
+      const status = document.getElementById('recStatus');
+      const player = document.getElementById('audioPlayback');
+
+      if (!isRecording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          mediaRecorder = new MediaRecorder(stream);
+          chunks = [];
+          mediaRecorder.ondataavailable = e => chunks.push(e.data);
+          mediaRecorder.onstop = () => {
+            const blob = new Blob(chunks, { type: 'audio/webm' });
+            player.src = URL.createObjectURL(blob);
+            player.style.display = 'block';
+            setFace('💌 ◡ 💌', '¡Recadito de voz guardado!');
+            status.textContent = 'Listo: reproduce tu nota de voz abajo';
+          };
+          mediaRecorder.start();
+          isRecording = true;
+          btn.textContent = '⏹️ Detener grabación';
+          status.textContent = 'Grabando tu voz...';
+          setFace('◉ ◡ ◉', 'Escuchando recadito...');
+        } catch (err) {
+          status.textContent = 'Permite el acceso al micrófono en tu navegador para probar';
+        }
+      } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        btn.textContent = '🔴 Grabar mensaje de voz';
+      }
+    }
+  </script>
+</body>
+</html>
